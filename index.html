@@ -209,7 +209,9 @@ html:not([data-gate="1"]) #langgate{display:none}
 .cube-img{position:relative;z-index:2;width:66%;height:66%;object-fit:contain;filter:drop-shadow(1px 3px 3px rgba(0,0,0,.32))}
 .cube-tint{position:relative;z-index:2;width:66%;height:66%;background:var(--tile-ink);-webkit-mask:var(--img) center/contain no-repeat;mask:var(--img) center/contain no-repeat}
 .cube-text{position:relative;z-index:2;font-family:var(--font-display);font-weight:800;font-size:calc(var(--s) * .38);letter-spacing:-.025em;color:var(--tile-ink);text-shadow:0 2px 0 rgba(0,0,0,.28),0 3px 8px rgba(0,0,0,.3)}
-.service-slide.has-photo .svc-ring{display:none}
+.service-slide.has-wide{background-image:var(--pic-wide);background-position:center;background-size:cover;background-repeat:no-repeat}
+html[data-hero=portrait] .service-slide.has-tall{background-image:var(--pic-tall);background-position:center;background-size:cover;background-repeat:no-repeat}
+html:not([data-hero=portrait]) .service-slide.has-wide .svc-ring,html[data-hero=portrait] .service-slide.has-tall .svc-ring{display:none}
 .union-mark{position:absolute;inset:0;width:100%;height:100%}
 .svc-nav{position:absolute;top:50%;z-index:6;width:46px;height:46px;border-radius:50%;border:2px solid rgba(255,255,255,.75);background:rgba(7,38,29,.72);color:#fff;display:grid;place-items:center;transform:translateY(-50%);transition:background .2s,transform .2s}
 .svc-nav:hover{background:var(--gold);color:var(--green-deep);border-color:var(--gold);transform:translateY(-50%) scale(1.06)}
@@ -576,7 +578,10 @@ textarea.inp{min-height:88px;resize:vertical}
   .hero-nib{display:none}
 }
 .bgrow{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
-#bg-preview{width:160px;height:80px;border-radius:10px;background-size:cover;background-position:center;border:1px solid var(--line)}
+.bgslot{margin-bottom:14px}.bgslot .hint{margin:0 0 8px}
+.bg-preview{width:160px;height:90px;border-radius:10px;background-size:cover;background-position:center;border:1px solid var(--line)}
+.bg-preview.tall{width:62px;height:126px}
+.bg-preview[hidden]{display:none}
 .svcitem-img{display:flex;gap:8px;align-items:center}
 .svcitem-img img{width:44px;height:44px;object-fit:contain;border-radius:8px;background:#6b7d76;padding:4px}
 .months{display:grid;gap:6px;margin-top:8px;width:100%}
@@ -1586,20 +1591,22 @@ async function addIconFiles(files){
   });
   toast('Icons added. Press \u201cSave design\u201d.');
 }
-async function setBgFile(file){
+async function setBgFile(file,slot){
   var f=$('#admin [data-form="svc-design"]');if(!f||!file)return;
   var ek=f.dataset.k;toast('Uploading photo\u2026');
   try{
     var url=await uploadAsset(file,'backgrounds',2200,'image/jpeg');
     f=$('#admin [data-form="svc-design"]');if(!f||f.dataset.k!==ek)return;
-    $('[name="sd-bgimg"]',f).value=url;$('[name="sd-back"]',f).value='';showBgPreview(f);
+    $('[name="sd-bgimg'+slot+'"]',f).value=url;$('[name="sd-back"]',f).value='';showBgPreview(f);
     toast('Photo added. Press \u201cSave design\u201d.');
   }catch(e){dbErr(e,'Could not upload this photo. Use a PNG, JPG or WebP image.')}
 }
 function showBgPreview(f){
-  var u=safeUrl(($('[name="sd-bgimg"]',f)||{}).value),p=$('#bg-preview',f),rm=$('[data-a="svc-bg-clear"]',f);
-  if(p){p.hidden=!u;p.style.backgroundImage=u?"url('"+u+"')":''}
-  if(rm)rm.hidden=!u;
+  ['','-phone'].forEach(function(slot){
+    var u=safeUrl(($('[name="sd-bgimg'+slot+'"]',f)||{}).value),p=$('#bg-preview'+slot,f),rm=$('[data-a="svc-bg-clear"][data-slot="'+slot+'"]',f);
+    if(p){p.hidden=!u;p.style.backgroundImage=u?"url('"+u+"')":''}
+    if(rm)rm.hidden=!u;
+  });
 }
 async function uploadMoment(f,idx,n,base){
   var cap=f.name.replace(/\.[^.]+$/,'').slice(0,40),isV=/^video\//.test(f.type),isI=/^image\//.test(f.type);
@@ -1781,9 +1788,10 @@ function serviceInner(s, idx){
 }
 function safeUrl(u){ u=String(u||''); return /^https:\/\/[^\s"'()<>\\]+$/.test(u)?u:''; }
 function svcPanel(s, idx, clone){
-  var photo=safeUrl(s.bgImg), sh=Math.max(0,Math.min(80,s.shade==null||s.shade===''?35:+s.shade))/100;
-  var pic=photo?"background-image:linear-gradient(rgba(0,0,0,"+sh+"),rgba(0,0,0,"+sh+")),url('"+photo+"');background-size:cover;background-position:center;":'';
-  return '<article class="service-slide'+(clone?' is-clone':'')+(photo?' has-photo':'')+'" data-svc="'+idx+'" style="'+pic+'--bg:'+s.bg+';--title:'+s.title+';--desc:'+s.desc+';--cta-bg:'+s.ctaBg+';--cta-ink:'+s.ctaInk+';--cta-edge:'+s.ctaEdge+';--title-shadow:'+(s.shadow||'3px 5px 0 rgba(0,0,0,.22)')+';--back-ink:'+(s.backInk||'#000')+';--back-opacity:'+(s.backOpacity||.25)+'" aria-hidden="true">'+serviceInner(s,idx)+'</article>';
+  var wide=safeUrl(s.bgImg), tall=safeUrl(s.bgImgPhone)||wide, sh=Math.max(0,Math.min(80,s.shade==null||s.shade===''?35:+s.shade))/100;
+  var layer=function(u){return "linear-gradient(rgba(0,0,0,"+sh+"),rgba(0,0,0,"+sh+")),url('"+u+"')"};
+  var pic=(wide?"--pic-wide:"+layer(wide)+";":'')+(tall?"--pic-tall:"+layer(tall)+";":'');
+  return '<article class="service-slide'+(clone?' is-clone':'')+(wide?' has-wide':'')+(tall?' has-tall':'')+'" data-svc="'+idx+'" style="'+pic+'--bg:'+s.bg+';--title:'+s.title+';--desc:'+s.desc+';--cta-bg:'+s.ctaBg+';--cta-ink:'+s.ctaInk+';--cta-edge:'+s.ctaEdge+';--title-shadow:'+(s.shadow||'3px 5px 0 rgba(0,0,0,.22)')+';--back-ink:'+(s.backInk||'#000')+';--back-opacity:'+(s.backOpacity||.25)+'" aria-hidden="true">'+serviceInner(s,idx)+'</article>';
 }
 function setSvcTransform(off, instant){
   var track=$('#services-stage'); if(!track) return;
@@ -2370,10 +2378,14 @@ function svcDesignForm(s,isNew,ek){
     +'<p class="hint full" style="margin:0">On the three original services, an empty box keeps the built-in text. On new services, an empty French or Arabic box shows the English one.</p>'
     +'<div><label class="lbl">Font</label><select class="inp" name="sd-font">'+fontOpts.map(function(o){return '<option value="'+esc(o[0])+'"'+((s.font||o[0])===o[0]?' selected':'')+'>'+esc(o[1])+'</option>'}).join('')+'</select></div>'
     +'<div><label class="lbl">Backdrop shadow</label><select class="inp" name="sd-back"><option value=""'+(!s.back?' selected':'')+'>None</option><option value="wolf"'+(s.back==='wolf'?' selected':'')+'>Howling wolf</option><option value="poet"'+(s.back==='poet'?' selected':'')+'>Poet with a scroll</option><option value="union"'+(s.back==='union'?' selected':'')+'>Union Jack</option></select></div>'
-    +'<div class="full bgbox"><span class="lbl">Background photo</span><div class="bgrow"><div id="bg-preview"'+(safeUrl(s.bgImg)?' style="background-image:url(\''+safeUrl(s.bgImg)+'\')"':' hidden')+'></div>'
-    +'<button type="button" class="btn btn-green btn-sm" data-a="svc-bg-pick">Upload a photo</button><button type="button" class="btn btn-line btn-sm" data-a="svc-bg-clear"'+(safeUrl(s.bgImg)?'':' hidden')+'>Use colour instead</button></div>'
-    +'<input type="hidden" name="sd-bgimg" value="'+esc(s.bgImg||'')+'"><input type="file" id="bg-file" accept="image/png,image/jpeg,image/webp" hidden>'
-    +'<label class="lbl" for="sd-shade" style="margin-top:12px">Darken the photo (so text stays readable)</label><input type="range" id="sd-shade" name="sd-shade" min="0" max="80" value="'+esc(s.shade==null?35:s.shade)+'" style="width:100%"></div>'
+    +'<div class="full bgbox">'
+    +[['','Background photo for computer','Wide picture, about 1920 \u00d7 1080.',s.bgImg,''],['-phone','Background photo for phone','Upright picture, about 1080 \u00d7 2200. If empty, phones show the computer photo.',s.bgImgPhone,' tall']].map(function(g){
+      var u=safeUrl(g[3]);
+      return '<div class="bgslot"><span class="lbl">'+g[1]+'</span><p class="hint">'+g[2]+'</p><div class="bgrow"><div class="bg-preview'+g[4]+'" id="bg-preview'+g[0]+'"'+(u?' style="background-image:url(\''+u+'\')"':' hidden')+'></div>'
+        +'<button type="button" class="btn btn-green btn-sm" data-a="svc-bg-pick" data-slot="'+g[0]+'">Upload a photo</button><button type="button" class="btn btn-line btn-sm" data-a="svc-bg-clear" data-slot="'+g[0]+'"'+(u?'':' hidden')+'>Remove photo</button></div>'
+        +'<input type="hidden" name="sd-bgimg'+g[0]+'" value="'+esc(g[3]||'')+'"><input type="file" id="bg-file'+g[0]+'" data-slot="'+g[0]+'" accept="image/png,image/jpeg,image/webp" hidden></div>';
+    }).join('')
+    +'<label class="lbl" for="sd-shade" style="margin-top:12px">Darken the photos (so text stays readable)</label><input type="range" id="sd-shade" name="sd-shade" min="0" max="80" value="'+esc(s.shade==null?35:s.shade)+'" style="width:100%"></div>'
     +svcField('Background colour','bg',s.bg,ek)+svcField('Title color','title',s.title,ek)
     +svcField('Description color','desc',s.desc,ek)+svcField('Tile color','tile',s.tile,ek)
     +svcField('Tile text/icon','tileInk',s.tileInk,ek)+svcField('Button bg','ctaBg',s.ctaBg,ek)
@@ -2758,8 +2770,8 @@ document.addEventListener('click',function(e){
      if(a==='q-del')ql2.splice(qi,1);else{var qj=qi+(a==='q-up'?-1:1);if(qj<0||qj>=ql2.length)break;var tmpq=ql2[qi];ql2[qi]=ql2[qj];ql2[qj]=tmpq}
      drawQuestions(ql2);break}
    case 'svc-icon-pick':$('#icon-file').click();break;
-   case 'svc-bg-pick':$('#bg-file').click();break;
-   case 'svc-bg-clear':{var bf=t.closest('form');$('[name="sd-bgimg"]',bf).value='';showBgPreview(bf);break}
+   case 'svc-bg-pick':$('#bg-file'+t.dataset.slot).click();break;
+   case 'svc-bg-clear':{var bf=t.closest('form');$('[name="sd-bgimg'+t.dataset.slot+'"]',bf).value='';showBgPreview(bf);break}
    case 'svc-item-add':{
      var ek=t.dataset.k,box=$('#svc-items');if(!box)break;
      var nrows=$$('.svcitem-row',box).length;
@@ -2880,7 +2892,7 @@ document.addEventListener('submit',function(e){
       $$('[data-svc-field="'+ek+'"]',f).forEach(function(inp){var v=inp.value.trim();if(/^#[0-9a-f]{3,8}$/i.test(v))svc[inp.dataset.f]=v});
       var sf=$('[name="sd-font"]',f),sb2=$('[name="sd-back"]',f);
       if(sf)svc.font=sf.value;if(sb2)svc.back=sb2.value;
-      svc.bgImg=$('[name="sd-bgimg"]',f).value;svc.shade=+$('[name="sd-shade"]',f).value;
+      svc.bgImg=$('[name="sd-bgimg"]',f).value;svc.bgImgPhone=$('[name="sd-bgimg-phone"]',f).value;svc.shade=+$('[name="sd-shade"]',f).value;
       var rows={};
       $$('.svcitem-row',f).forEach(function(row,idx){
         var r={};$$('[data-svc-item]',row).forEach(function(inp){r[inp.dataset.f]=inp.value});
@@ -3012,7 +3024,7 @@ document.addEventListener('change',function(e){
   if(mvs){var ms=stu(mvs.dataset.mv),tg=grp(mvs.value);if(!ms||!tg)return;var og=ms.group;ms.group=tg.id;rerender();toast('Moved to '+tg.name);
     sb.from('students').update({group_id:tg.id}).eq('id',ms.id).then(function(x){if(x.error){ms.group=og;rerender();dbErr(x.error)}});return}
   if(e.target.id==='icon-file'){var ifs=Array.prototype.slice.call(e.target.files);e.target.value='';addIconFiles(ifs);return}
-  if(e.target.id==='bg-file'){var bg1=e.target.files[0];e.target.value='';setBgFile(bg1);return}
+  if(/^bg-file/.test(e.target.id)){var bg1=e.target.files[0];e.target.value='';setBgFile(bg1,e.target.dataset.slot);return}
   if(e.target.id!=='mom-file')return;
   var files=Array.prototype.slice.call(e.target.files);e.target.value='';
   if(!files.length)return;toast('Uploading…');
